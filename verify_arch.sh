@@ -77,11 +77,14 @@ else
     fail "7. Модуль iTCO_wdt загружен или отсутствует /etc/modprobe.d/watchdog.conf"
 fi
 
-# 8. Системные службы
-if systemctl is-active --quiet earlyoom.service && systemctl is-active --quiet power-profiles-daemon.service && systemctl is-enabled --quiet fstrim.timer; then
-    ok "8. Службы earlyoom, power-profiles-daemon и fstrim.timer активны"
+# 8. Системные службы и хук очистки кэша pacman
+if systemctl is-active --quiet earlyoom.service && \
+   systemctl is-active --quiet power-profiles-daemon.service && \
+   systemctl is-enabled --quiet fstrim.timer && \
+   [[ -f /etc/pacman.d/hooks/20-paccache-cleanup.hook ]]; then
+    ok "8. Службы earlyoom, power-profiles, fstrim.timer и хук paccache активны"
 else
-    fail "8. Одна из системных служб (earlyoom / power-profiles / fstrim) не активна"
+    fail "8. Одна из системных служб или хук paccache не настроены"
 fi
 
 # 9. Konsole (Newbl1nk, 10pt), Fish (левый таймер) и Starship
