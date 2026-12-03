@@ -69,7 +69,7 @@ pacman -S --noconfirm --needed \
     pipewire pipewire-alsa pipewire-pulse pipewire-jack wireplumber gst-plugin-pipewire \
     bluez bluez-utils networkmanager-openvpn network-manager-applet usb_modeswitch \
     power-profiles-daemon timeshift pacman-contrib zram-generator earlyoom \
-    fish fzf starship gvfs-mtp tig git github-cli haveged highlight nano-syntax-highlighting \
+    fish fzf starship gvfs-mtp tig git github-cli haveged highlight nano-syntax-highlighting pacman-contrib\
     aspell aspell-en aspell-ru hunspell hunspell-en_us hunspell-ru \
     ttf-jetbrains-mono-nerd ttf-dejavu noto-fonts noto-fonts-cjk noto-fonts-emoji
 
@@ -347,14 +347,14 @@ echo -e "\n${YELLOW}[8/10] Установка AUR-помощника yay-bin...$
 echo "%wheel ALL=(ALL:ALL) NOPASSWD: ALL" > /etc/sudoers.d/99-yay-temp
 chmod 440 /etc/sudoers.d/99-yay-temp
 su -s /bin/bash - "$username" -c "
-    git clone https://aur.archlinux.org/yay-bin.git /tmp/yay-bin &&
+    git clone https://archlinux.org /tmp/yay-bin &&
     cd /tmp/yay-bin &&
     makepkg -si --noconfirm &&
     rm -rf /tmp/yay-bin
 "
 rm -f /etc/sudoers.d/99-yay-temp
 
-echo -e "\n${YELLOW}[9/10] Включение системных служб...${NC}"
+echo -e "\n${YELLOW}[9/10] Включение системных служб и хуков pacman...${NC}"
 systemctl enable NetworkManager.service
 systemctl enable ufw.service
 ufw default deny incoming
@@ -365,7 +365,6 @@ systemctl enable sddm.service
 systemctl enable power-profiles-daemon.service
 systemctl enable earlyoom.service
 systemctl enable fstrim.timer
-systemctl enable paccache.timer
 
 mkdir -p /etc/pacman.d/hooks
 cat << 'EOF' > /etc/pacman.d/hooks/10-timeshift-autosnap.hook
@@ -373,23 +372,35 @@ cat << 'EOF' > /etc/pacman.d/hooks/10-timeshift-autosnap.hook
 Operation = Install
 Operation = Upgrade
 Type = Package
+Используйте код с осторожностью.
 Target = linux
 Target = nvidia
 Target = nvidia-utils
 Target = mesa
 Target = plasma-desktop
-
 [Action]
 Description = Создание снимка Btrfs в Timeshift перед обновлением критических пакетов...
 When = PreTransaction
 Exec = /bin/sh -c 'if [ -f /etc/timeshift/timeshift.json ] && command -v timeshift >/dev/null 2>&1; then /usr/bin/timeshift --create --comments "Pacman-Auto-Snap" --tags O --scripted; fi'
 EOF
-
+cat << 'EOF' > /etc/pacman.d/hooks/20-paccache-cleanup.hook
+[Trigger]
+Operation = Remove
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = *
+[Action]
+Description = Очистка старого кэша пакетов pacman...
+When = PostTransaction
+Exec = /bin/sh -c '/usr/bin/paccache -rvk1 && /usr/bin/paccache -ruk0'
+EOF
 echo -e "\n${YELLOW}[10/10] Установка и настройка загрузчика GRUB (UEFI)...${NC}"
 pacman -S --noconfirm --needed grub efibootmgr os-prober
 grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=GRUB
 sed -i 's/^#GRUB_DISABLE_OS_PROBER=false/GRUB_DISABLE_OS_PROBER=false/' /etc/default/grub
+if ! grep -q "modprobe.blacklist=iTCO_wdt" /etc/default/grub; then
 sed -i 's/GRUB_CMDLINE_LINUX_DEFAULT="\([^"]*\)"/GRUB_CMDLINE_LINUX_DEFAULT="\1 modprobe.blacklist=iTCO_wdt,iTCO_vendor_support"/' /etc/default/grub
+fi
 grub-mkconfig -o /boot/grub/grub.cfg
-
 echo -e "\n${GREEN}Настройка chroot.sh успешно завершена!${NC}"
