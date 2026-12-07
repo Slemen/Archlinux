@@ -81,13 +81,16 @@ PY
 
 pacman -Syu --noconfirm
 
-echo -e "\n${YELLOW}[4/6] Установка минимального рабочего окружения KDE, сети и шрифта...${NC}"
+echo -e "\n${YELLOW}[4/6] Установка окружения KDE Plasma 6, утилит, сети и шрифта...${NC}"
 pacman -S --noconfirm --needed \
-    xorg-xwayland plasma-desktop sddm konsole dolphin \
-    xdg-desktop-portal-kde networkmanager \
+    plasma-meta plasma-disks plasma-desktop plasma-systemmonitor plasma-browser-integration \
+    kdegraphics-thumbnailers kdenetwork-filesharing kio-extras \
+    sddm sddm-kcm konsole ark dolphin dolphin-plugins \
+    spectacle gwenview okular kate kcalc \
+    xdg-desktop-portal-kde networkmanager partitionmanager kwalletmanager kdeconnect \
     mesa vulkan-intel intel-media-driver \
     pipewire pipewire-alsa pipewire-pulse pipewire-jack wireplumber \
-    zram-generator ttf-jetbrains-mono-nerd
+    zram-generator ttf-jetbrains-mono-nerd xorg-xwayland
 
 cat << 'EOF' > /etc/systemd/zram-generator.conf
 [zram0]
