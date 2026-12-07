@@ -13,22 +13,42 @@ CYAN='\033[0;36m'
 RED='\033[0;31m'
 NC='\033[0m'
 
+SUDO_PID=""
+
+on_exit() {
+    local rc=$?
+    if [[ -n "$SUDO_PID" ]]; then
+        kill "$SUDO_PID" 2>/dev/null || true
+    fi
+    if [[ $rc -ne 0 ]]; then
+        echo -e "\n${RED}[ОШИБКА] Установка программ прервана.${NC}" >&2
+    fi
+}
+trap on_exit EXIT
+
 if [[ $EUID -eq 0 ]]; then
     echo -e "${RED}Не запускайте этот скрипт напрямую от root! Запустите от обычного пользователя.${NC}"
     exit 1
 fi
 
+if ! ping -c 1 -W 3 archlinux.org >/dev/null 2>&1; then
+    echo -e "${RED}Ошибка: Нет подключения к интернету! Проверьте Wi-Fi или кабель.${NC}"
+    exit 1
+fi
+
 echo -e "${CYAN}Для установки программ требуются права администратора.${NC}"
 sudo -v
-while true; do sudo -n true; sleep 50; kill -0 "$$" || exit; done 2>/dev/null &
+( while sleep 50; do sudo -n true 2>/dev/null || exit 0; done ) >/dev/null 2>&1 &
+SUDO_PID=$!
 
 echo -e "\n${CYAN}======================================================================${NC}"
 echo -e "${CYAN}  УСТАНОВКА ПРОГРАММ, NVGAME И НАСТРОЙКА PIPEWIRE (ACER NITRO V15-51)  ${NC}"
 echo -e "${CYAN}======================================================================${NC}"
 
-echo -e "\n${YELLOW}[1/3] Установка Steam, GameMode, кодеков и повседневных программ...${NC}"
-sudo pacman -Syu --noconfirm --needed \
+echo -e "\n${YELLOW}[1/3] Установка Steam, GameMode, браузера, архиваторов и медиа...${NC}"
+sudo pacman -Sy --noconfirm --needed \
     steam gamemode lib32-gamemode bc \
+    firefox firefox-i18n-ru 7zip unrar unzip \
     libreoffice-fresh libreoffice-fresh-ru vlc vlc-plugins-all qbittorrent yt-dlp ffmpeg
 sudo usermod -aG gamemode "$USER" 2>/dev/null || true
 echo -e "${GREEN}✔ Программы и игровой стек установлены.${NC}"
@@ -44,6 +64,7 @@ fi
 sudo tee /usr/local/bin/nvgame > /dev/null << 'EOF'
 #!/usr/bin/env bash
 export __NV_PRIME_RENDER_OFFLOAD=1
+export __NV_PRIME_RENDER_OFFLOAD_PROVIDER=NVIDIA-G0
 export __GLX_VENDOR_LIBRARY_NAME=nvidia
 export __VK_LAYER_NV_optimus=NVIDIA_only
 
@@ -55,12 +76,8 @@ export __GL_SHADER_DISK_CACHE_PATH="$HOME/.cache/nvidia/GLCache"
 export DXVK_STATE_CACHE=1
 export DXVK_STATE_CACHE_PATH="$HOME/.cache/nvidia"
 
-# Оптимизация потоков OpenGL/DXVK и буфера звука
+# Оптимизация потоков OpenGL/DXVK (неявные слои Vulkan не отключаем, чтобы работали оверлеи и MangoHud)
 export __GL_THREADED_OPTIMIZATIONS=1
-export PULSE_LATENCY_MSEC=60
-
-# Отключение лишних фоновых слоёв Vulkan
-export VK_LOADER_LAYERS_DISABLE="~implicit~"
 
 mkdir -p "$__GL_SHADER_DISK_CACHE_PATH" "$DXVK_STATE_CACHE_PATH"
 exec gamemoderun "$@"
@@ -68,12 +85,11 @@ EOF
 sudo chmod +x /usr/local/bin/nvgame
 echo -e "${GREEN}✔ Враппер nvgame создан (запуск в Steam: nvgame %command%).${NC}"
 
-echo -e "\n${YELLOW}[3/3] Настройка звукового сервера PipeWire (игровой буфер)...${NC}"
+echo -e "\n${YELLOW}[3/3] Настройка звукового сервера PipeWire (частота дискретизации 48000 Гц)...${NC}"
 mkdir -p "$HOME/.config/pipewire/pipewire.conf.d"
 cat << 'EOF' > "$HOME/.config/pipewire/pipewire.conf.d/99-gaming-audio.conf"
 context.properties = {
     default.clock.rate = 48000
-    default.clock.min-quantum = 1024
 }
 EOF
 

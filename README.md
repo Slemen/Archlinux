@@ -1,6 +1,6 @@
 # archlinux-script-install
 
-Набор автоматизированных скриптов для чистой установки и настройки **Arch Linux (UEFI + Btrfs + Штатное ядро `linux` + KDE Plasma 6 + Wayland)** под современные игровые ноутбуки (на примере **Acer Nitro V15-51**).
+Набор автоматизированных скриптов для чистой установки и настройки **Arch Linux (UEFI + Btrfs + Штатное ядро `linux` + KDE Plasma 6 + Wayland)** под современные игровые ноутбуки (на примере **Acer Nitro V15-51**). Логика разделена так, чтобы в `chroot` ставился только минимум для загрузки и входа в KDE, а всё остальное настраивалось уже в готовой системе.
 
 > **ВНИМАНИЕ (Дисклеймер):** Скрипты созданы автором под собственные нужды и конкретное оборудование (**Acer Nitro V15-51**). Автор не несёт ответственности за последствия их использования на других системах.
 
@@ -10,19 +10,20 @@
 
 | Файл | Назначение | Где запускается |
 | :--- | :--- | :--- |
-| **`base.sh`** | Разметка диска (`cfdisk`), субтома Btrfs (`@`, `@home`, `@snapshots`, `@var_log` с `noatime` и `zstd:1`), установка штатного ядра **`linux`** и **`linux-headers`**, автозапуск `chroot.sh`, размонтирование и запрос перезагрузки. | Live-образ Arch Linux (`root`) |
-| **`chroot.sh`** | Настройка локалей и времени, ускорение `pacman`/`makepkg`, установка **KDE Plasma 6**, графики Intel (`mesa`, `intel-media-driver`), ZRAM (`zstd`), автоснимков Btrfs в **Timeshift** (`10-timeshift-autosnap.hook` перед обновлением ядра/NVIDIA/Mesa/Plasma), лимита логов `journald` (150 МБ), твиков `sysctl` (**CAKE + BBR**, `split_lock_mitigate=0`, `max_map_count`), отключение энергосбережения Wi-Fi (`wifi.powersave = 2`), правила `udev` (`ntsync` + NVMe `none`), блокировка `iTCO_wdt`, профиль Konsole **`Newbl1nk` (10pt)**, **`Fish`** (левый индикатор времени мин/сек), **`Starship`**, **`.nanorc`**, `yay-bin` и загрузчика GRUB. | Запускается автоматически из `base.sh` |
-| **`menu.sh`** | Интерактивное меню пост-установки с индикацией выполненных этапов `[✓]` и обходом кэша CDN. | Установленная система (пользователь) |
-| **`nvidia.sh`** | Установка драйверов **`nvidia`**, **`nvidia-prime`** (`prime-run`), Vulkan, VA-API, настройка Early KMS в `mkinitcpio`, параметров Wayland в GRUB, служб сна, **Dynamic Boost** (`nvidia-powerd`) и `nvidia.hook`. | Установленная система (пользователь) |
-| **`apps.sh`** | Установка игровых и повседневных программ (`steam`, `gamemode`, `libreoffice-fresh-ru`, `vlc`, `vlc-plugins-all`, `qbittorrent`, `yt-dlp`, `ffmpeg`), исключение Steam из KDE Baloo, создание враппера **`nvgame`** (кэш шейдеров NVIDIA и DXVK на **10 ГБ**) и настройка буфера звука PipeWire. | Установленная система (пользователь) |
-| **`damx.sh`** | Установка драйвера `linuwu_sense` (с патчем `strscpy`) и **Div Acer Manager Max (DAMX)** из локального архива в `~/Документы` + хук автопересборки модуля (`95-linuwu-sense.hook`) при обновлении `linux-headers`. | Установленная система (пользователь) |
-| **`verify_arch.sh`** | Автоматическая диагностика всех **15 ключевых узлов** системы после установки и перезагрузки. | Установленная система (пользователь) |
+| **`base.sh`** | Разметка диска (`cfdisk`), проверка строго 2 разделов и GUID EFI, субтома Btrfs (`@`, `@home`, `@snapshots`, `@var_log`), установка `base`, `base-devel`, ядра **`linux`** и `linux-headers`, запись `fstab`, запуск `chroot.sh` и сохранение лога. | Live-образ Arch Linux (`root`) |
+| **`chroot.sh`** | Минимальная настройка для загрузки и входа в систему: часовой пояс/локаль/хост (с переменными по умолчанию), пользователь, `[multilib]`, минимальный KDE (`plasma-desktop`, `sddm`, `konsole`, `dolphin`), `NetworkManager`, `pipewire`, `zram-generator`, лимит `journald`, шрифт `JetBrainsMono Nerd Font` и загрузчик `GRUB`. | Запускается автоматически из `base.sh` |
+| **`menu.sh`** | Интерактивное меню пост-установки с выводом источника каждого скрипта (локальный файл или `https://slemen.github.io/Archlinux/...`), индикацией выполненных этапов и запуском скриптов в готовой системе. | Установленная система (пользователь) |
+| **`system.sh`** | Проверка сети, настройка готовой системы: `yay-bin`, `fish` + `starship` + конфиги Konsole/Nano/Wayland (раскладка настраивается через переменные по умолчанию), твики `sysctl` (**CAKE + BBR**, `split_lock_mitigate=0`, `max_map_count`), отключение энергосбережения Wi-Fi, правило `udev` (`ntsync`), блокировка и выгрузка `iTCO_wdt` через `/etc/modprobe.d/watchdog.conf`, `timeshift` и автохуки `pacman` (`10-timeshift-autosnap.hook` с маской `Target = nvidia*`, `20-paccache-cleanup.hook`), `ufw`. | Установленная система (пользователь) |
+| **`nvidia.sh`** | Проверка сети, установка открытого драйвера **`nvidia-open`**, **`nvidia-prime`** (`prime-run`), Vulkan, VA-API, модули в `mkinitcpio`, **Dynamic Boost** (`nvidia-powerd`) и `nvidia.hook` (с целями `nvidia-open`, `nvidia-utils` и `linux`). | Установленная система (пользователь) |
+| **`apps.sh`** | Проверка сети, установка браузера `firefox`, архиваторов, `steam`, `gamemode`, медиа-пакетов (`vlc`, `qbittorrent`, `yt-dlp`, `ffmpeg`), исключение Steam из KDE Baloo, враппер **`nvgame`** (кэш шейдеров 10 ГБ без отключения неявных слоёв Vulkan и без `PULSE_LATENCY_MSEC`) и частота PipeWire `48000` Гц (без жёсткого `min-quantum`). | Установленная система (пользователь) |
+| **`damx.sh`** | Установка драйвера `linuwu_sense` (с патчем `strscpy`) и **Div Acer Manager Max (DAMX)** из локального архива в `~/Документы` + хук автопересборки модуля (`95-linuwu-sense.hook` по целям `linux` и `linux-headers`) для всех установленных ядер. | Установленная система (пользователь) |
+| **`verify_arch.sh`** | Автоматическая диагностика **15 ключевых узлов** системы после настройки и перезагрузки (проверка модулей и `prime-run nvidia-smi` с учётом RTD3). | Установленная система (пользователь) |
 
 ---
 
 ## Готовые команды для запуска в терминале
 
-### 1. Базовая установка и KDE Plasma 6 (из Live-образа Arch Linux)
+### 1. Базовая установка и минимальный KDE Plasma 6 (из Live-образа Arch Linux)
 Подключитесь к интернету (через `iwctl` или кабель) и выполните:
 ```bash
 curl -fsSL "https://slemen.github.io/Archlinux/base.sh?t=$(date +%s)" -o base.sh && chmod +x base.sh && ./base.sh
@@ -35,16 +36,17 @@ curl -fsSL "https://slemen.github.io/Archlinux/base.sh?t=$(date +%s)" -o base.sh
 | **1** | `EFI System` | `512M` – `1G` | Загрузочный раздел `/boot/efi` (FAT32) |
 | **2** | `Linux filesystem` | Всё оставшееся место | Основной раздел **Btrfs** (сжатие `zstd:1`, для swap используется ZRAM) |
 
----
-
-### 2. Первичная настройка Timeshift (обязательно перед первым обновлением)
-Откройте приложение **Timeshift** в меню KDE, выберите тип снимков **BTRFS**, укажите корневой раздел диска (`/dev/nvme0n1p2`) и завершите мастер настройки. После этого хук `pacman` будет автоматически создавать снимки перед каждым обновлением ядра, NVIDIA, Mesa и Plasma.
-
-### 3. Интерактивное меню пост-установки (после перезагрузки в KDE)
-После входа в KDE Plasma откройте Konsole и запустите единое меню:
+### 2. Интерактивное меню пост-установки (после перезагрузки в KDE)
+Подключитесь к сети и выполните:
 ```bash
 curl -fsSL "https://slemen.github.io/Archlinux/menu.sh?t=$(date +%s)" -o /tmp/menu.sh && bash /tmp/menu.sh
 ```
+
+Рекомендуемый порядок в меню:
+1. Настроить систему (`system.sh`) — затем при желании переоткройте Konsole, чтобы подхватился профиль `Fish` и `Starship`.
+2. Установить драйверы `nvidia-open` (`nvidia.sh`) и перезагрузить ноутбук.
+3. Установить программы (`apps.sh`) и DAMX (`damx.sh`), затем выполнить перезагрузку и запустить диагностику (`verify_arch.sh`).
+4. Настроить **Timeshift** (тип **BTRFS**, корень на разделе Btrfs) до первого крупного обновления системы.
 
 ---
 
@@ -54,25 +56,17 @@ curl -fsSL "https://slemen.github.io/Archlinux/menu.sh?t=$(date +%s)" -o /tmp/me
   ```text
   nvgame %command%
   ```
-* **Проверка работы дискретной видеокарты NVIDIA (`nvidia-prime`):**
+* **Проверка работы дискретной видеокарты NVIDIA (`nvidia-prime`, команда `glxinfo` ставится вместе с `nvidia.sh` через `mesa-utils`):**
   ```fish
   prime-run glxinfo | grep "OpenGL renderer"
   ```
 * **Кнопка Nitro:** В *Параметры системы KDE → Клавиатура → Комбинации клавиш* добавьте команду `/usr/bin/DAMX` и назначьте клавишу Nitro.
 
-
 ---
 
 ## Аварийное восстановление при чёрном экране
 
-Если после обновления ядра, драйвера NVIDIA или KDE Plasma при загрузке появился чёрный экран, восстановить рабочее состояние можно за 10–15 секунд без переустановки системы:
-
-1. **Откат через текстовую консоль `TTY` (самый быстрый способ):**
-   * Нажмите **`Ctrl + Alt + F3`** (или `F4` / `F5`), введите логин (`slemen`) и пароль.
-   * Выполните `sudo timeshift --restore`, выберите рабочий снимок (`Pacman-Auto-Snap`), на вопросы о переустановке GRUB ответьте `n`, подтвердите откат (`y`) и перезагрузите ноутбук (`sudo reboot`).
-2. **Загрузка через Fallback initramfs в меню GRUB:**
-   * При включении ноутбука в меню **GRUB** откройте *Дополнительные параметры для Arch Linux* и выберите строку **`initramfs-linux-fallback.img`**. После входа в систему откройте **Timeshift** и восстановите снимок `Pacman-Auto-Snap`.
-3. **Загрузка в текстовый режим без графики (если не открывается `TTY`):**
-   * В меню **GRUB** нажмите **`e`**, найдите строку `linux`, допишите в её конец через пробел `systemd.unit=multi-user.target` и нажмите **`Ctrl + X`** (или `F10`). Залогиньтесь и выполните `sudo timeshift --restore`.
-4. **Откат с загрузочной Live-флешки Arch Linux (крайний случай):**
-   * Загрузитесь с Live-образа Arch Linux, установите Timeshift (`pacman -Sy timeshift`) и выполните `sudo timeshift --restore` — утилита сама обнаружит Btrfs-раздел со снимками и восстановит систему.
+1. **Откат через текстовую консоль `TTY`:** нажмите **`Ctrl + Alt + F3`**, войдите под своим пользователем и выполните `sudo timeshift --restore`.
+2. **Fallback initramfs в меню GRUB:** выберите *Дополнительные параметры для Arch Linux* → **`initramfs-linux-fallback.img`**, затем восстановите снимок в Timeshift.
+3. **Текстовый режим из GRUB:** нажмите **`e`** на строке загрузки ядра, добавьте в конец строки `linux` параметр `systemd.unit=multi-user.target` и нажмите **`Ctrl + X`**.
+4. **Live-флешка Arch Linux:** загрузитесь с образа, установите `timeshift` (`pacman -Sy timeshift`) и выполните `sudo timeshift --restore`.

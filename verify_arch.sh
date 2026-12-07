@@ -16,6 +16,7 @@ NC='\033[0m'
 PASS=0
 FAIL=0
 
+echo -e "${CYAN}Запрос прав администратора для полной проверки системных файлов...${NC}"
 sudo -v 2>/dev/null || true
 
 ok()   { echo -e "[ ${GREEN}OK${NC} ] $1"; ((++PASS)); }
@@ -46,7 +47,7 @@ else
     fail "3. Устройство zram0 не найдено или не задан лимит логов journald"
 fi
 
-# 4. Параметры sysctl (CachyOS + CAKE + BBR)
+# 4. Параметры sysctl (CAKE + BBR)
 if [[ "$(sysctl -n vm.max_map_count 2>/dev/null)" == "2147483642" ]] && \
    [[ "$(sysctl -n kernel.split_lock_mitigate 2>/dev/null)" == "0" ]] && \
    [[ "$(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null)" == "bbr" ]] && \
@@ -63,11 +64,11 @@ else
     fail "5. Конфигурация отключения энергосбережения Wi-Fi не найдена"
 fi
 
-# 6. Правила udev (ntsync и планировщик NVMe)
+# 6. Правило udev для ntsync
 if [[ -f /etc/udev/rules.d/99-gaming-optimizations.rules ]] && grep -q "ntsync" /etc/udev/rules.d/99-gaming-optimizations.rules; then
-    ok "6. Правила udev (ntsync и планировщик I/O NVMe) применены"
+    ok "6. Правило udev для ntsync применено"
 else
-    fail "6. Правила udev 99-gaming-optimizations.rules не найдены"
+    fail "6. Правило udev 99-gaming-optimizations.rules не найдено"
 fi
 
 # 7. Блокировка Intel Watchdog (iTCO_wdt)
@@ -98,17 +99,18 @@ else
 fi
 
 # 10. Конфигурация Nano и AUR-помощник yay
-if [[ -f "$HOME/.nanorc" ]] && sudo test -f /root/.nanorc && command -v yay >/dev/null 2>&1; then
+if [[ -f "$HOME/.nanorc" ]] && sudo test -f /root/.nanorc 2>/dev/null && command -v yay >/dev/null 2>&1; then
     ok "10. Конфиг .nanorc (пользователь и root) и AUR-помощник yay установлены"
 else
-    fail "10. Отсутствует .nanorc или утилита yay"
+    fail "10. Отсутствует .nanorc (пользователь или /root/.nanorc) либо утилита yay"
 fi
 
-# 11. Драйверы NVIDIA, Dynamic Boost и prime-run
-if command -v prime-run >/dev/null 2>&1 && command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi >/dev/null 2>&1; then
-    ok "11. Драйверы NVIDIA, Dynamic Boost и утилита prime-run активны"
+# 11. Драйверы nvidia-open, Dynamic Boost и prime-run
+if command -v prime-run >/dev/null 2>&1 && lsmod | grep -q "^nvidia" && prime-run nvidia-smi >/dev/null 2>&1 && \
+   systemctl is-enabled --quiet nvidia-powerd.service 2>/dev/null; then
+    ok "11. Драйверы nvidia-open, Dynamic Boost (nvidia-powerd) и prime-run активны"
 else
-    fail "11. Драйверы NVIDIA не активны (запустите nvidia.sh и перезагрузитесь)"
+    fail "11. Драйверы nvidia-open или Dynamic Boost не активны (запустите nvidia.sh и перезагрузите систему)"
 fi
 
 # 12. Игровое окружение (Steam, GameMode и враппер nvgame 10 ГБ)
@@ -121,16 +123,16 @@ fi
 
 # 13. Конфигурация PipeWire и Wayland
 if [[ -f "$HOME/.config/pipewire/pipewire.conf.d/99-gaming-audio.conf" ]] && [[ -f "$HOME/.config/environment.d/wayland.conf" ]]; then
-    ok "13. Конфигурации PipeWire (min-quantum=1024) и Wayland созданы"
+    ok "13. Конфигурации PipeWire (48000 Гц) и Wayland созданы"
 else
     fail "13. Отсутствуют конфиги PipeWire или Wayland"
 fi
 
 # 14. Div Acer Manager Max (DAMX)
 if (command -v DAMX >/dev/null 2>&1 || [[ -x /usr/bin/DAMX ]] || systemctl list-unit-files | grep -qi "damx") && lsmod | grep -q "^linuwu_sense"; then
-    ok "14. Div Acer Manager Max (DAMX) установлен (клавиша настраивается вручную)"
+    ok "14. Div Acer Manager Max (DAMX) и модуль ядра linuwu_sense активны"
 else
-    fail "14. Div Acer Manager Max (DAMX) не обнаружен (запустите damx.sh)"
+    fail "14. Div Acer Manager Max (DAMX) или модуль linuwu_sense не обнаружены (запустите damx.sh)"
 fi
 
 # 15. Упавшие службы systemd

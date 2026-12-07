@@ -42,7 +42,7 @@ echo -e "${CYAN}  УСТАНОВКА DIV ACER MANAGER MAX (DAMX) (ACER NITRO V15
 echo -e "${CYAN}======================================================================${NC}"
 
 echo -e "\n${YELLOW}[1/3] Установка сборочных зависимостей и заголовков ядра...${NC}"
-sudo pacman -S --noconfirm --needed base-devel linux-headers git tar xz
+sudo pacman -Sy --noconfirm --needed base-devel linux-headers git tar xz
 
 echo -e "\n${YELLOW}[2/3] Поиск локального архива DAMX-*.tar.xz в папке Документы...${NC}"
 rm -rf "$WORK_DAMX"
@@ -68,8 +68,8 @@ fi
 echo -e "\n${YELLOW}[3/3] Распаковка, патч ядра и запуск установщика DAMX...${NC}"
 tar -xJf "$WORK_DAMX/damx.tar.xz" -C "$WORK_DAMX"
 
-# Патч совместимости с актуальными ядрами Linux (замена strncpy на strscpy)
-find "$WORK_DAMX" -name "linuwu_sense.c" -exec sed -i 's/\bstrncpy(/strscpy(/g' {} +
+# Патч совместимости с актуальными ядрами Linux (замена вызова strncpy на strscpy)
+find "$WORK_DAMX" -name "linuwu_sense.c" -exec sed -i -E 's/\bstrncpy[[:space:]]*\(/strscpy(/g' {} +
 
 INSTALL_SCRIPT=$(find "$WORK_DAMX" -maxdepth 3 -name "setup.sh" | head -n 1 || true)
 if [[ -z "$INSTALL_SCRIPT" ]]; then
@@ -81,9 +81,12 @@ if [[ -z "$INSTALL_SCRIPT" ]]; then
     exit 1
 fi
 
+sudo modprobe -r linuwu_sense 2>/dev/null || true
 chmod +x "$INSTALL_SCRIPT"
-cd "$(dirname "$INSTALL_SCRIPT")"
-sudo ./"$(basename "$INSTALL_SCRIPT")" </dev/tty
+(
+    cd "$(dirname "$INSTALL_SCRIPT")"
+    sudo ./"$(basename "$INSTALL_SCRIPT")" </dev/tty
+)
 
 LINUWU_DIR=$(find "$WORK_DAMX" -name "linuwu_sense.c" -exec dirname {} \; | head -n 1 || true)
 if [[ -n "$LINUWU_DIR" && -f "$LINUWU_DIR/Makefile" ]]; then
@@ -95,17 +98,18 @@ if [[ -n "$LINUWU_DIR" && -f "$LINUWU_DIR/Makefile" ]]; then
 Operation = Install
 Operation = Upgrade
 Type = Package
+Target = linux
 Target = linux-headers
 
 [Action]
 Description = Автоматическая пересборка модуля ядра linuwu_sense (DAMX) под новое ядро...
 When = PostTransaction
-Exec = /bin/sh -c 'if [ -d /usr/src/linuwu-sense ]; then KVER=$(ls -1 /usr/lib/modules | sort -V | tail -n 1); make -C /usr/src/linuwu-sense KVER="$KVER" KERNELRELEASE="$KVER" clean all && make -C /usr/src/linuwu-sense KVER="$KVER" KERNELRELEASE="$KVER" install && depmod -a; fi'
+Exec = /bin/sh -c 'if [ -d /usr/src/linuwu-sense ]; then for bdir in /usr/lib/modules/*/build; do [ -d "$bdir" ] || continue; KVER=$(basename "$(dirname "$bdir")"); [ -n "$KVER" ] || continue; make -C /usr/src/linuwu-sense KVER="$KVER" KERNELRELEASE="$KVER" clean all && make -C /usr/src/linuwu-sense KVER="$KVER" KERNELRELEASE="$KVER" install || true; done; depmod -a; fi'
 EOF
 fi
 
-rm -f "$LOCAL_ARCHIVE"
-echo -e "${CYAN}Установочный архив удалён из папки Документы.${NC}"
+sudo modprobe linuwu_sense 2>/dev/null || true
+echo -e "${CYAN}Исходный архив сохранён в: ${LOCAL_ARCHIVE}${NC}"
 
 echo -e "\n${GREEN}======================================================================${NC}"
 echo -e "${GREEN}  DIV ACER MANAGER MAX (DAMX) УСПЕШНО УСТАНОВЛЕН!                     ${NC}"
