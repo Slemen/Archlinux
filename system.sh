@@ -56,7 +56,7 @@ sudo pacman -Sy --noconfirm --needed \
     base-devel git github-cli curl ufw bluez bluez-utils \
     power-profiles-daemon timeshift pacman-contrib earlyoom \
     fish fzf starship gvfs-mtp tig highlight nano-syntax-highlighting \
-    aspell aspell-en aspell-ru hunspell hunspell-en_us hunspell-ru \
+    hunspell hunspell-en_us hunspell-ru \
     ttf-dejavu noto-fonts noto-fonts-cjk noto-fonts-emoji android-tools usbmuxd modemmanager \
 
 sudo chsh -s /bin/fish "$USER"
