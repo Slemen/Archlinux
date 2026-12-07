@@ -331,6 +331,7 @@ sudo ufw default deny incoming
 sudo ufw default allow outgoing
 sudo ufw --force enable
 sudo systemctl enable bluetooth.service
+sudo systemctl enable ModemManager.service
 sudo systemctl enable power-profiles-daemon.service
 sudo systemctl enable earlyoom.service
 sudo systemctl enable fstrim.timer
